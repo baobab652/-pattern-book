@@ -8,7 +8,7 @@
 <title>취향패치북</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Poor+Story&family=Jua&display=swap');
-:root{--ink:#715743;--muted:#9b8069;--paper:#fff8e9;--edge:#cbb493;--pink:#e8aaa0;--yellow:#e8c878;--green:#9cb79a;--blue:#9eafd0;--lilac:#c1a1c6;--orange:#e5ad7a;--teal:#82b9b5;--rose:#d49cb4;--sand:#c9b29a}
+:root{--ink:#715743;--muted:#9b8069;--paper:#fff8e9;--edge:#cbb493;--pink:#e8aaa0;--yellow:#e8c878;--green:#9cb79a;--blue:#9eafd0;--lilac:#c1a1c6;--orange:#e5ad7a;--teal:#82b9b5;--rose:#d49cb4}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#e9ddca;color:var(--ink);font-family:'Poor Story','Jua',sans-serif;font-size:19px;background-image:radial-gradient(#d7c6ad 1px,transparent 1px);background-size:14px 14px}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -32,12 +32,12 @@ button{cursor:pointer;border:0}
 
 /* 원단 패치보드 */
 .patchboard{padding:12px;background:#d9c6a8;border-radius:18px;margin:17px 0 0;box-shadow:inset 0 0 0 2px #c6ae8b}
-.quilt{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;background:#f7efdf;padding:12px;border-radius:13px}
-.swatch{min-height:118px;border:2px dashed #fff8e7;border-radius:14px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff9e9;text-shadow:0 1px 2px #765b4444;box-shadow:2px 3px 0 #9d806333;position:relative;overflow:hidden;transition:transform .18s;cursor:pointer;user-select:none;padding:10px 6px}
+.quilt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#f7efdf;padding:10px;border-radius:13px}
+.swatch{min-height:92px;border:2px dashed #fff8e7;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff9e9;text-shadow:0 1px 2px #765b4444;box-shadow:2px 3px 0 #9d806333;position:relative;overflow:hidden;transition:transform .18s;cursor:pointer;user-select:none;padding:6px 4px}
 .swatch:hover{transform:translateY(-3px) rotate(-1deg)}
 .swatch:active{transform:scale(.95)}
-.swatch b{font-size:36px;line-height:1.1;margin-bottom:6px}
-.swatch small{font-size:18px;color:#fffaf0;opacity:.95;letter-spacing:.5px}
+.swatch b{font-size:28px;line-height:1.1;margin-bottom:4px}
+.swatch small{font-size:15px;color:#fffaf0;opacity:.95;letter-spacing:.5px}
 
 .s1{background-color:var(--pink);background-image:radial-gradient(#fff8e966 1.5px,transparent 2px);background-size:12px 12px}
 .s2{background-color:var(--green);background-image:repeating-linear-gradient(45deg,transparent 0 7px,#ffffff38 7px 9px)}
@@ -47,7 +47,6 @@ button{cursor:pointer;border:0}
 .s6{background-color:var(--orange);background-image:repeating-linear-gradient(90deg,transparent 0 8px,#fff5 8px 10px)}
 .s7{background-color:var(--teal);background-image:repeating-linear-gradient(45deg,transparent 0 10px,#fff4 10px 12px),repeating-linear-gradient(-45deg,transparent 0 10px,#fff4 10px 12px)}
 .s8{background-color:var(--rose);background-image:radial-gradient(#fff7 2px,transparent 2.5px);background-size:15px 15px}
-.s9{background-color:var(--sand);background-image:repeating-linear-gradient(45deg,transparent 0 8px,#fff4 8px 10px),repeating-linear-gradient(-45deg,transparent 0 8px,#fff4 8px 10px)}
 
 .shake{animation:shake .45s ease}
 @keyframes shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg) scale(1.05)}40%{transform:rotate(6deg) scale(1.05)}60%{transform:rotate(-4deg)}80%{transform:rotate(3deg)}}
@@ -117,10 +116,10 @@ button{cursor:pointer;border:0}
   .paper{padding:14px;border-radius:20px}
   .title{font-size:34px}
   .subtitle{font-size:18px}
-  .quilt{grid-template-columns:repeat(3,1fr);gap:7px;padding:8px}
-  .swatch{min-height:84px}
-  .swatch b{font-size:26px}
-  .swatch small{font-size:14px}
+  .quilt{grid-template-columns:repeat(2,1fr);gap:6px;padding:8px}
+  .swatch{min-height:66px;padding:6px 4px;border-radius:10px}
+  .swatch b{font-size:22px;margin-bottom:2px}
+  .swatch small{font-size:13px}
   .patchgrid{grid-template-columns:repeat(3,1fr);gap:7px}
   .patch{min-height:112px;padding:10px 6px 8px}
   .patch .pname{font-size:16px}
@@ -256,9 +255,8 @@ const CATEGORIES=[
  {name:'영화',emoji:'⏰',pattern:'s4',color:'#9eafd0'},
  {name:'애니',emoji:'🍥',pattern:'s5',color:'#c1a1c6'},
  {name:'드라마',emoji:'🐈',pattern:'s6',color:'#e5ad7a'},
- {name:'공연',emoji:'🧷',pattern:'s7',color:'#82b9b5'},
- {name:'여행',emoji:'🐾',pattern:'s8',color:'#d49cb4'},
- {name:'기타',emoji:'🧶',pattern:'s9',color:'#c9b29a'}
+ {name:'공연',emoji:'🧶',pattern:'s7',color:'#82b9b5'},
+ {name:'여행',emoji:'🐾',pattern:'s8',color:'#d49cb4'}
 ];
 
 const today=()=>{
