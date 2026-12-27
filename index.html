@@ -679,8 +679,7 @@ $('backup').onclick=async()=>{
 
  const songY=212;
  const fabricY=songY+songBoxH+28;
- const footerY=fabricY+fabricH+48;
- const height=footerY+56;
+ const height=fabricY+fabricH+72;
 
  const canvas=document.createElement('canvas');
  canvas.width=width;
@@ -716,7 +715,6 @@ $('backup').onclick=async()=>{
  // 헤더: '취향패치북' 제거, '12월의 패치북' 크게 표시
  const monthNum=Number(month.slice(5));
  const monthShortLabel=monthNum+'월의 패치북';
- const monthFullLabel=month.slice(0,4)+'년 '+monthNum+'월의 패치북';
 
  ctx.fillStyle='#9b8069';
  ctx.font='24px "Poor Story","Jua",sans-serif';
@@ -837,13 +835,7 @@ $('backup').onclick=async()=>{
   ctx.textAlign='left';
  }
 
- // 하단 캡션
- ctx.fillStyle='#a28a70';
- ctx.font='20px "Poor Story","Jua",sans-serif';
- ctx.textAlign='center';
- const footerText='✂  '+monthFullLabel+' · '+songText;
- ctx.fillText(wrapLines(ctx,footerText,innerW-40,1)[0]||footerText,width/2,footerY);
- ctx.textAlign='left';
+ // 하단 캡션 삭제됨
 
  const a=document.createElement('a');
  a.href=canvas.toDataURL('image/png');
