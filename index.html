@@ -29,6 +29,7 @@ button{cursor:pointer;border:0}
 .song-saved{flex:1;min-width:0;font-size:18px;color:#6e5541;word-break:break-word;display:none;cursor:pointer;line-height:1.4}
 .song-saved.show{display:block}
 .songbox.is-saved input,.songbox.is-saved button{display:none}
+.songbox.visitor-locked .song-saved{cursor:default}
 
 /* 원단 패치보드 */
 .patchboard{padding:12px;background:#d9c6a8;border-radius:18px;margin:17px 0 0;box-shadow:inset 0 0 0 2px #c6ae8b}
@@ -74,8 +75,12 @@ button{cursor:pointer;border:0}
 .btnrow{display:flex;gap:10px;margin-top:14px}
 .btnrow .btn{flex:1}
 
-/* 하단 푸터 & 우측 하단 멀리 떨어진 메모 이모지 */
+/* 하단 푸터 & 가위/메모 버튼 */
 .footer{text-align:center;color:#a28a70;font-size:24px;padding:20px 20px 10px}
+.scissor-admin-btn{background:none;padding:4px 10px;font-size:25px;transform:rotate(-12deg);display:inline-block;transition:transform .2s,filter .2s;line-height:1}
+.scissor-admin-btn:hover,.scissor-admin-btn:active{transform:rotate(0deg) scale(1.12)}
+.scissor-admin-btn.unlocked{filter:drop-shadow(0 0 6px #b98d77aa)}
+.admin-status-tag{display:block;font-size:13px;color:#8c735d;margin-top:4px;letter-spacing:.3px}
 .bottom-corner{display:flex;justify-content:flex-end;margin-top:26px;padding:0 2px}
 .secret-sync-btn{background:none;padding:4px 6px;font-size:15px;opacity:.48;transition:opacity .2s,transform .2s;line-height:1}
 .secret-sync-btn:hover,.secret-sync-btn:active{opacity:1;transform:scale(1.15)}
@@ -156,18 +161,19 @@ button{cursor:pointer;border:0}
  <div class="fabric"><div class="patchgrid" id="patchGrid"></div></div>
  <div class="btnrow">
   <button class="btn" id="backup">기록 저장하기</button>
-  <button class="btn secondary" id="restore">저장 불러오기</button>
-  <input id="restoreFile" type="file" accept="application/json" hidden>
  </div>
 </section>
 
-<div class="footer">✂</div>
+<div class="footer">
+ <button class="scissor-admin-btn" type="button" id="toggleAdmin" aria-label="관리자 모드" title="관리자 모드">✂</button>
+ <span class="admin-status-tag" id="adminStatus">방문자 모드</span>
+</div>
 <div class="bottom-corner">
  <button class="secret-sync-btn" type="button" id="openSyncModal" aria-label="연동 설정" title="연동 설정">📝</button>
 </div>
 </main>
 
-<!-- 기록 작성 모달 -->
+<!-- 기록 작성/수정 모달 -->
 <div class="modalback" id="modalBack">
  <div class="modal">
   <div class="modalhead">
@@ -188,14 +194,14 @@ button{cursor:pointer;border:0}
    <label>별점</label>
    <div class="stars" id="stars"></div>
    <div class="form-actions">
-    <button class="btn" type="submit">♡ 저장하기</button>
+    <button class="btn" type="submit" id="saveEntryBtn">♡ 저장하기</button>
     <button class="btn secondary" type="button" id="cancel">취소</button>
    </div>
   </form>
  </div>
 </div>
 
-<!-- 기록 상세보기/삭제 모달 -->
+<!-- 기록 상세보기/수정/삭제 모달 -->
 <div class="modalback" id="detailBack">
  <div class="modal">
   <div class="modalhead">
@@ -207,9 +213,10 @@ button{cursor:pointer;border:0}
    <div class="detail-stars" id="detailStars"></div>
    <div id="detailMemo"></div>
   </div>
-  <div class="form-actions" style="margin-top:12px">
+  <div class="form-actions" style="margin-top:12px" id="detailActions">
+   <button class="btn" type="button" id="editEntry">수정하기</button>
    <button class="btn secondary" type="button" id="deleteEntry">삭제하기</button>
-   <button class="btn" type="button" id="okDetail">닫기</button>
+   <button class="btn secondary" type="button" id="okDetail">닫기</button>
   </div>
  </div>
 </div>
@@ -246,6 +253,7 @@ import { getFirestore, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/f
 
 const KEY='taste-patchbook-v2';
 const SYNC_KEY='taste-patchbook-firebase-v1';
+const ADMIN_PIN='0703';
 const $=id=>document.getElementById(id);
 
 const CATEGORIES=[
@@ -268,7 +276,9 @@ let data={entries:[],todaySong:'',updatedAt:0};
 let month=today().slice(0,7);
 let rating=5;
 let selectedPattern=0;
+let editingEntryId=null;
 let activeEntryId=null;
+let isAdmin=false;
 let unsubscribeCloud=null;
 let cloudDocRef=null;
 let applyingRemote=false;
@@ -283,6 +293,36 @@ try{
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._id);t._id=setTimeout(()=>t.classList.remove('show'),1800)}
+
+function updateAdminUI(){
+ $('toggleAdmin').classList.toggle('unlocked',isAdmin);
+ $('adminStatus').textContent=isAdmin?'관리자 모드 (잠금하려면 ✂)':'방문자 모드';
+ $('songForm').classList.toggle('visitor-locked',!isAdmin);
+ $('songInput').disabled=!isAdmin;
+ const songBtn=$('songForm').querySelector('button[type="submit"]');
+ if(songBtn) songBtn.disabled=!isAdmin;
+ $('editEntry').style.display=isAdmin?'':'none';
+ $('deleteEntry').style.display=isAdmin?'':'none';
+}
+
+$('toggleAdmin').addEventListener('click',()=>{
+ if(isAdmin){
+  isAdmin=false;
+  $('songForm').classList.remove('is-saved');
+  render();
+  toast('방문자 모드로 전환했어요.');
+  return;
+ }
+ const pin=prompt('관리자 비밀번호를 입력하세요.');
+ if(pin===null) return;
+ if(pin.trim()===ADMIN_PIN){
+  isAdmin=true;
+  render();
+  toast('관리자 모드가 열렸어요!');
+ }else{
+  toast('비밀번호가 일치하지 않아요.');
+ }
+});
 
 function setSyncStatus(text,live=false){
  const el=$('syncStatus');
@@ -332,6 +372,10 @@ function renderSong(){
 }
 
 $('songSaved').addEventListener('click',()=>{
+ if(!isAdmin){
+  toast('관리자 모드에서만 노래를 수정할 수 있어요.');
+  return;
+ }
  $('songForm').classList.remove('is-saved');
  $('songSaved').classList.remove('show');
  $('songInput').value=data.todaySong||'';
@@ -340,6 +384,10 @@ $('songSaved').addEventListener('click',()=>{
 
 $('songForm').addEventListener('submit',e=>{
  e.preventDefault();
+ if(!isAdmin){
+  toast('관리자 모드에서만 등록할 수 있어요.');
+  return;
+ }
  data.todaySong=$('songInput').value.trim();
  $('songInput').value='';
  persist();
@@ -353,6 +401,7 @@ function entriesForMonth(){
 }
 
 function render(){
+ updateAdminUI();
  renderSong();
  $('monthTitle').textContent=month.slice(0,4)+'년 '+Number(month.slice(5))+'월';
  const list=entriesForMonth();
@@ -365,7 +414,7 @@ function render(){
    <div class="rating">${'★'.repeat(e.stars||0)}${'☆'.repeat(5-(e.stars||0))}</div>
    ${e.memo?`<div class="review">${esc(e.memo.length>42?e.memo.slice(0,42)+'…':e.memo)}</div>`:''}
   </article>`;
- }).join(''):'<div class="empty">아직 꿰맨 조각이 없어요.<br>위의 원단을 눌러 첫 기록을 남겨보세요.</div>';
+ }).join(''):'<div class="empty">아직 꿰맨 조각이 없어요.<br>'+(isAdmin?'위의 원단을 눌러 첫 기록을 남겨보세요.':'관리자 모드(✂)에서 기록을 남길 수 있어요.')+'</div>';
 
  document.querySelectorAll('[data-entry]').forEach(el=>{
   const open=()=>openDetail(Number(el.dataset.entry));
@@ -386,19 +435,27 @@ function drawStars(){
  document.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{rating=Number(b.dataset.star);drawStars()});
 }
 
-function showModal(idx=0){
- selectedPattern=idx;
- const cat=CATEGORIES[idx]||CATEGORIES[0];
- rating=5;
+function showModal(idx=0,entryToEdit=null){
+ editingEntryId=entryToEdit?entryToEdit.id:null;
+ const cat=entryToEdit
+  ?(CATEGORIES.find(c=>c.name===entryToEdit.kind)||CATEGORIES[idx]||CATEGORIES[0])
+  :(CATEGORIES[idx]||CATEGORIES[0]);
+ selectedPattern=entryToEdit?(entryToEdit.pattern??CATEGORIES.indexOf(cat)):idx;
+ rating=entryToEdit?(entryToEdit.stars||5):5;
+
  $('entryForm').reset();
- $('date').value=today();
  $('kind').value=cat.name;
- $('modalTitle').textContent=`${cat.emoji} ${cat.name} 기록하기`;
+ $('date').value=entryToEdit?entryToEdit.date:today();
+ $('name').value=entryToEdit?entryToEdit.name:'';
+ $('progress').value=entryToEdit?(entryToEdit.progress||''):'';
+ $('memo').value=entryToEdit?(entryToEdit.memo||''):'';
+ $('modalTitle').textContent=entryToEdit?`${cat.emoji} ${cat.name} 수정하기`:`${cat.emoji} ${cat.name} 기록하기`;
+ $('saveEntryBtn').textContent=entryToEdit?'♡ 수정 저장':'♡ 저장하기';
  drawStars();
  $('modalBack').classList.add('show');
  setTimeout(()=>$('name').focus(),60);
 }
-function closeModal(){$('modalBack').classList.remove('show')}
+function closeModal(){editingEntryId=null;$('modalBack').classList.remove('show')}
 
 function openDetail(id){
  const e=data.entries.find(x=>x.id===id);
@@ -409,11 +466,28 @@ function openDetail(id){
  $('detailMeta').textContent=`${e.kind} · ${e.date}${e.progress?' · '+e.progress:''}`;
  $('detailStars').textContent='★'.repeat(e.stars||0)+'☆'.repeat(5-(e.stars||0));
  $('detailMemo').textContent=e.memo||'작성된 메모가 없어요.';
+ updateAdminUI();
  $('detailBack').classList.add('show');
 }
 function closeDetail(){$('detailBack').classList.remove('show');activeEntryId=null}
 
+$('editEntry').onclick=()=>{
+ if(!isAdmin){
+  toast('관리자 모드에서만 수정할 수 있어요.');
+  return;
+ }
+ const target=data.entries.find(x=>x.id===activeEntryId);
+ if(!target) return;
+ const idx=Math.max(0,CATEGORIES.findIndex(c=>c.name===target.kind));
+ closeDetail();
+ showModal(idx,target);
+};
+
 $('deleteEntry').onclick=()=>{
+ if(!isAdmin){
+  toast('관리자 모드에서만 삭제할 수 있어요.');
+  return;
+ }
  if(activeEntryId==null) return;
  data.entries=data.entries.filter(x=>x.id!==activeEntryId);
  closeDetail();
@@ -422,6 +496,10 @@ $('deleteEntry').onclick=()=>{
 };
 
 document.querySelectorAll('[data-pattern]').forEach(el=>el.addEventListener('click',()=>{
+ if(!isAdmin){
+  toast('밑의 ✂를 눌러 관리자 모드를 열어주세요.');
+  return;
+ }
  el.classList.remove('shake');
  void el.offsetWidth;
  el.classList.add('shake');
@@ -432,25 +510,50 @@ $('kind').addEventListener('change',()=>{
  const cat=CATEGORIES.find(c=>c.name===$('kind').value);
  if(cat){
   selectedPattern=CATEGORIES.indexOf(cat);
-  $('modalTitle').textContent=`${cat.emoji} ${cat.name} 기록하기`;
+  $('modalTitle').textContent=editingEntryId?`${cat.emoji} ${cat.name} 수정하기`:`${cat.emoji} ${cat.name} 기록하기`;
  }
 });
 
 $('entryForm').addEventListener('submit',ev=>{
  ev.preventDefault();
+ if(!isAdmin){
+  toast('관리자 모드에서만 저장할 수 있어요.');
+  return;
+ }
+ const name=$('name').value.trim();
+ const date=$('date').value;
+ if(!name||!date) return;
+
+ if(editingEntryId!==null){
+  data.entries=data.entries.map(item=>item.id===editingEntryId?{
+   ...item,
+   kind:$('kind').value,
+   name,
+   date,
+   progress:$('progress').value.trim(),
+   memo:$('memo').value.trim(),
+   stars:rating,
+   pattern:selectedPattern
+  }:item);
+  month=date.slice(0,7);
+  closeModal();
+  persist();
+  toast('기록을 수정했어요!');
+  return;
+ }
+
  const entry={
   id:Date.now(),
   kind:$('kind').value,
-  name:$('name').value.trim(),
-  date:$('date').value,
+  name,
+  date,
   progress:$('progress').value.trim(),
   memo:$('memo').value.trim(),
   stars:rating,
   pattern:selectedPattern
  };
- if(!entry.name) return;
  data.entries.push(entry);
- month=entry.date.slice(0,7);
+ month=date.slice(0,7);
  closeModal();
  persist();
  toast('패치북에 꿰매었어요!');
@@ -465,29 +568,289 @@ $('detailBack').addEventListener('click',e=>{if(e.target===$('detailBack'))close
 $('prevMonth').onclick=()=>changeMonth(-1);
 $('nextMonth').onclick=()=>changeMonth(1);
 
-$('backup').onclick=()=>{
- const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
- const a=document.createElement('a');
- a.href=URL.createObjectURL(blob);
- a.download='취향패치북-백업.json';
- a.click();
- setTimeout(()=>URL.revokeObjectURL(a.href),1000);
- toast('백업 파일을 저장했어요!');
-};
-$('restore').onclick=()=>$('restoreFile').click();
-$('restoreFile').onchange=async ev=>{
- const file=ev.target.files[0];
- if(!file) return;
- try{
-  const parsed=JSON.parse(await file.text());
-  if(!parsed||!Array.isArray(parsed.entries)) throw new Error();
-  data={entries:parsed.entries,todaySong:parsed.todaySong||'',updatedAt:Date.now()};
-  persist();
-  toast('기록을 불러왔어요!');
- }catch(e){
-  toast('올바른 백업 파일이 아니에요.');
+// 코티지 패턴북 이미지 저장
+function roundRectPath(ctx,x,y,w,h,r){
+ ctx.beginPath();
+ ctx.moveTo(x+r,y);
+ ctx.arcTo(x+w,y,x+w,y+h,r);
+ ctx.arcTo(x+w,y+h,x,y+h,r);
+ ctx.arcTo(x,y+h,x,y,r);
+ ctx.arcTo(x,y,x+w,y,r);
+ ctx.closePath();
+}
+
+function drawSwatchPatternCanvas(pattern,color,size){
+ const pCanvas=document.createElement('canvas');
+ pCanvas.width=size;
+ pCanvas.height=size;
+ const pctx=pCanvas.getContext('2d');
+ pctx.fillStyle=color;
+ pctx.fillRect(0,0,size,size);
+ pctx.strokeStyle='rgba(255,248,233,0.45)';
+ pctx.fillStyle='rgba(255,248,233,0.5)';
+ pctx.lineWidth=2;
+
+ if(pattern==='s1'){
+  for(let y=8;y<size;y+=16)for(let x=8;x<size;x+=16){pctx.beginPath();pctx.arc(x,y,2.2,0,Math.PI*2);pctx.fill();}
+ }else if(pattern==='s2'){
+  for(let i=-size;i<size*2;i+=14){pctx.beginPath();pctx.moveTo(i,0);pctx.lineTo(i+size,size);pctx.stroke();}
+ }else if(pattern==='s3'){
+  for(let i=0;i<=size;i+=14){pctx.beginPath();pctx.moveTo(i,0);pctx.lineTo(i,size);pctx.stroke();pctx.beginPath();pctx.moveTo(0,i);pctx.lineTo(size,i);pctx.stroke();}
+ }else if(pattern==='s4'){
+  for(let y=6;y<size;y+=12)for(let x=6;x<size;x+=12){pctx.beginPath();pctx.arc(x,y,1.8,0,Math.PI*2);pctx.fill();}
+ }else if(pattern==='s5'){
+  for(let y=6;y<size;y+=12){pctx.beginPath();pctx.moveTo(0,y);pctx.lineTo(size,y);pctx.stroke();}
+ }else if(pattern==='s6'){
+  for(let x=6;x<size;x+=12){pctx.beginPath();pctx.moveTo(x,0);pctx.lineTo(x,size);pctx.stroke();}
+ }else if(pattern==='s7'){
+  for(let i=-size;i<size*2;i+=16){
+   pctx.beginPath();pctx.moveTo(i,0);pctx.lineTo(i+size,size);pctx.stroke();
+   pctx.beginPath();pctx.moveTo(i+size,0);pctx.lineTo(i,size);pctx.stroke();
+  }
+ }else{
+  for(let y=10;y<size;y+=20)for(let x=10;x<size;x+=20){pctx.beginPath();pctx.arc(x,y,3,0,Math.PI*2);pctx.fill();}
  }
- ev.target.value='';
+ return pCanvas;
+}
+
+function wrapLines(ctx,text,maxWidth,maxLines){
+ const chars=[...String(text||'')];
+ const lines=[];
+ let cur='';
+ for(const ch of chars){
+  if(ch==='\n'){lines.push(cur);cur='';if(lines.length>=maxLines)return lines;continue;}
+  const test=cur+ch;
+  if(ctx.measureText(test).width>maxWidth&&cur){
+   lines.push(cur);
+   cur=ch;
+   if(lines.length>=maxLines){lines[lines.length-1]=lines[lines.length-1].slice(0,-1)+'…';return lines;}
+  }else{
+   cur=test;
+  }
+ }
+ if(cur) lines.push(cur);
+ return lines.slice(0,maxLines);
+}
+
+$('backup').onclick=async()=>{
+ if(document.fonts&&document.fonts.ready){
+  try{await document.fonts.ready;}catch(e){}
+ }
+ const list=entriesForMonth();
+ const cols=3;
+ const rows=Math.max(1,Math.ceil(list.length/cols));
+ const width=1080;
+ const pad=44;
+ const innerX=84, innerW=width-innerX*2;
+ const gap=18;
+ const fabricPad=24;
+ const cardW=Math.floor((innerW-fabricPad*2-gap*(cols-1))/cols);
+
+ // 카드별 실제 텍스트 높이를 계산해 잘림 없이 동적 높이 산출
+ const measureCtx=document.createElement('canvas').getContext('2d');
+ const cardLayouts=list.map((e,i)=>{
+  const cat=CATEGORIES.find(c=>c.name===e.kind)||CATEGORIES[(e.pattern??i)%CATEGORIES.length];
+  measureCtx.font='bold 26px "Poor Story","Jua",sans-serif';
+  const nameLines=wrapLines(measureCtx,`${cat.emoji} ${e.name}`,cardW-26,3);
+  const metaLine=`${e.kind} · ${Number(e.date.slice(8))}일${e.progress?' · '+e.progress:''}`;
+  measureCtx.font='18px "Poor Story","Jua",sans-serif';
+  const metaLines=wrapLines(measureCtx,metaLine,cardW-26,2);
+  let memoLines=[];
+  if(e.memo){
+   measureCtx.font='17px "Poor Story","Jua",sans-serif';
+   memoLines=wrapLines(measureCtx,e.memo,cardW-26,4);
+  }
+  const h=34 + nameLines.length*31 + 10 + metaLines.length*23 + 34 + (memoLines.length?memoLines.length*23+10:0) + 22;
+  return {e,cat,nameLines,metaLines,memoLines,h:Math.max(198,h)};
+ });
+
+ const rowHeights=[];
+ for(let r=0;r<rows;r++){
+  const slice=cardLayouts.slice(r*cols,r*cols+cols);
+  rowHeights.push(slice.length?Math.max(...slice.map(x=>x.h)):198);
+ }
+ const gridH=rowHeights.reduce((a,b)=>a+b,0)+(rows-1)*gap;
+ const fabricH=gridH+fabricPad*2;
+
+ const songText=data.todaySong||'아직 등록된 노래가 없어요';
+ measureCtx.font='21px "Poor Story","Jua",sans-serif';
+ const songLines=wrapLines(measureCtx,songText,innerW-215,2);
+ const songBoxH=Math.max(76,34+songLines.length*28);
+
+ const songY=212;
+ const fabricY=songY+songBoxH+28;
+ const footerY=fabricY+fabricH+48;
+ const height=footerY+56;
+
+ const canvas=document.createElement('canvas');
+ canvas.width=width;
+ canvas.height=height;
+ const ctx=canvas.getContext('2d');
+
+ // 코티지 도트 배경
+ ctx.fillStyle='#e9ddca';
+ ctx.fillRect(0,0,width,height);
+ ctx.fillStyle='#d7c6ad';
+ for(let y=10;y<height;y+=22){
+  for(let x=10;x<width;x+=22){
+   ctx.beginPath();
+   ctx.arc(x,y,1.6,0,Math.PI*2);
+   ctx.fill();
+  }
+ }
+
+ // 종이 프레임
+ ctx.save();
+ ctx.shadowColor='rgba(129,109,85,0.22)';
+ ctx.shadowBlur=24;
+ ctx.shadowOffsetY=10;
+ roundRectPath(ctx,pad,pad,width-pad*2,height-pad*2,34);
+ ctx.fillStyle='#fff8e9';
+ ctx.fill();
+ ctx.restore();
+ ctx.lineWidth=3;
+ ctx.strokeStyle='#cbb493';
+ roundRectPath(ctx,pad,pad,width-pad*2,height-pad*2,34);
+ ctx.stroke();
+
+ // 헤더: '취향패치북' 제거, '12월의 패치북' 크게 표시
+ const monthNum=Number(month.slice(5));
+ const monthShortLabel=monthNum+'월의 패치북';
+ const monthFullLabel=month.slice(0,4)+'년 '+monthNum+'월의 패치북';
+
+ ctx.fillStyle='#9b8069';
+ ctx.font='24px "Poor Story","Jua",sans-serif';
+ ctx.fillText('✂  '+month.slice(0,4)+'년',innerX,106);
+
+ ctx.fillStyle='#755944';
+ ctx.font='bold 64px "Poor Story","Jua",sans-serif';
+ ctx.fillText(monthShortLabel,innerX,174);
+
+ // 오늘의 노래 박스 (노래 텍스트는 작게)
+ roundRectPath(ctx,innerX,songY,innerW,songBoxH,22);
+ ctx.fillStyle='#f0e4d2';
+ ctx.fill();
+ ctx.save();
+ ctx.setLineDash([10,8]);
+ ctx.lineWidth=3;
+ ctx.strokeStyle='#cbb493';
+ roundRectPath(ctx,innerX,songY,innerW,songBoxH,22);
+ ctx.stroke();
+ ctx.restore();
+
+ ctx.fillStyle='#755944';
+ ctx.font='bold 24px "Poor Story","Jua",sans-serif';
+ ctx.fillText('♪ 오늘의 노래',innerX+28,songY+47);
+
+ ctx.fillStyle='#6e5541';
+ ctx.font='20px "Poor Story","Jua",sans-serif';
+ songLines.forEach((line,idx)=>{
+  ctx.fillText(line,innerX+182,songY+46+idx*27);
+ });
+
+ // 패턴북 패치 그리드 영역
+ roundRectPath(ctx,innerX,fabricY,innerW,fabricH,24);
+ ctx.fillStyle='#e7d8c2';
+ ctx.fill();
+ ctx.save();
+ ctx.setLineDash([10,8]);
+ ctx.lineWidth=3;
+ ctx.strokeStyle='#c9b18e';
+ roundRectPath(ctx,innerX,fabricY,innerW,fabricH,24);
+ ctx.stroke();
+ ctx.restore();
+
+ if(cardLayouts.length){
+  const rowOffsets=[];
+  let accY=fabricY+fabricPad;
+  for(let r=0;r<rows;r++){
+   rowOffsets.push(accY);
+   accY+=rowHeights[r]+gap;
+  }
+
+  cardLayouts.forEach((item,i)=>{
+   const col=i%cols;
+   const row=Math.floor(i/cols);
+   const x=innerX+fabricPad+col*(cardW+gap);
+   const y=rowOffsets[row];
+   const cardH=rowHeights[row];
+
+   const patCanvas=drawSwatchPatternCanvas(item.cat.pattern,item.cat.color,96);
+   const pattern=ctx.createPattern(patCanvas,'repeat');
+
+   ctx.save();
+   roundRectPath(ctx,x,y,cardW,cardH,18);
+   ctx.fillStyle=pattern||item.cat.color;
+   ctx.fill();
+   ctx.setLineDash([7,6]);
+   ctx.lineWidth=3;
+   ctx.strokeStyle='#fff8e9';
+   ctx.stroke();
+   ctx.restore();
+
+   // 스티치 장식
+   ctx.fillStyle='rgba(255,248,233,0.88)';
+   ctx.font='16px "Poor Story","Jua",sans-serif';
+   ctx.textAlign='center';
+   ctx.fillText('⌁   ⌁   ⌁',x+cardW/2,y+24);
+
+   // 제목
+   ctx.fillStyle='#fffaf0';
+   ctx.font='bold 26px "Poor Story","Jua",sans-serif';
+   let curY=y+58;
+   item.nameLines.forEach(line=>{
+    ctx.fillText(line,x+cardW/2,curY);
+    curY+=31;
+   });
+
+   // 메타 정보
+   ctx.font='18px "Poor Story","Jua",sans-serif';
+   curY+=6;
+   item.metaLines.forEach(line=>{
+    ctx.fillText(line,x+cardW/2,curY);
+    curY+=23;
+   });
+
+   // 별점
+   ctx.fillStyle='#fff1c8';
+   ctx.font='20px sans-serif';
+   curY+=22;
+   ctx.fillText('★'.repeat(item.e.stars||0)+'☆'.repeat(5-(item.e.stars||0)),x+cardW/2,curY);
+
+   // 메모
+   if(item.memoLines.length){
+    ctx.fillStyle='#fffaf0';
+    ctx.font='17px "Poor Story","Jua",sans-serif';
+    curY+=26;
+    item.memoLines.forEach(line=>{
+     ctx.fillText(line,x+cardW/2,curY);
+     curY+=23;
+    });
+   }
+   ctx.textAlign='left';
+  });
+ }else{
+  ctx.fillStyle='#987d65';
+  ctx.font='28px "Poor Story","Jua",sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText('이 달에 꿰맨 패치 조각이 없어요.',width/2,fabricY+fabricH/2+10);
+  ctx.textAlign='left';
+ }
+
+ // 하단 캡션
+ ctx.fillStyle='#a28a70';
+ ctx.font='20px "Poor Story","Jua",sans-serif';
+ ctx.textAlign='center';
+ const footerText='✂  '+monthFullLabel+' · '+songText;
+ ctx.fillText(wrapLines(ctx,footerText,innerW-40,1)[0]||footerText,width/2,footerY);
+ ctx.textAlign='left';
+
+ const a=document.createElement('a');
+ a.href=canvas.toDataURL('image/png');
+ a.download=`취향패치북-${month}.png`;
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+ toast('패치북 이미지를 저장했어요!');
 };
 
 // Firebase 설정 파싱 (JSON 또는 JS 객체 리터럴)
