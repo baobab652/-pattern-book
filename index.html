@@ -81,6 +81,10 @@ button{cursor:pointer;border:0}
 .scissor-admin-btn:hover,.scissor-admin-btn:active{transform:rotate(0deg) scale(1.12)}
 .scissor-admin-btn.unlocked{filter:drop-shadow(0 0 6px #b98d77aa)}
 .admin-status-tag{display:block;font-size:13px;color:#8c735d;margin-top:4px;letter-spacing:.3px}
+.guest-bar{display:none;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.guest-bar.show{display:flex}
+.guest-chip{background:#f0e4d2;border:1px dashed #cbb493;color:#715743;border-radius:999px;padding:4px 12px;font-size:13px}
+.guest-reset{background:#e6d7c2;color:#765b48;border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 2px #cbb494}
 .bottom-corner{display:flex;justify-content:flex-end;margin-top:26px;padding:0 2px}
 .secret-sync-btn{background:none;padding:4px 6px;font-size:15px;opacity:.48;transition:opacity .2s,transform .2s;line-height:1}
 .secret-sync-btn:hover,.secret-sync-btn:active{opacity:1;transform:scale(1.15)}
@@ -168,6 +172,11 @@ button{cursor:pointer;border:0}
  <button class="scissor-admin-btn" type="button" id="toggleAdmin" aria-label="관리자 모드" title="관리자 모드">✂</button>
  <span class="admin-status-tag" id="adminStatus">방문자 모드</span>
 </div>
+<div class="guest-bar" id="guestBar">
+ <span class="guest-chip" id="guestChip">내 패치북과 분리됨</span>
+ <button class="guest-reset" type="button" id="guestResetBtn">기록 비우기</button>
+ <button class="guest-reset" type="button" id="guestExitBtn">잠그기</button>
+</div>
 <div class="bottom-corner">
  <button class="secret-sync-btn" type="button" id="openSyncModal" aria-label="연동 설정" title="연동 설정">📝</button>
 </div>
@@ -253,7 +262,16 @@ import { getFirestore, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/f
 
 const KEY='taste-patchbook-v2';
 const SYNC_KEY='taste-patchbook-firebase-v1';
-const ADMIN_PIN='0703';
+const ADMIN_HASH='db644b9eda4129ff87717797efb283a1fbbfd2083f7974af509385c30ad15861';
+async function sha256Hex(str){
+ if(window.crypto&&crypto.subtle){
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ let h=2166136261;
+ for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}
+ return (h>>>0).toString(16);
+}
 const $=id=>document.getElementById(id);
 
 const CATEGORIES=[
@@ -272,56 +290,107 @@ const today=()=>{
  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 };
 
-let data={entries:[],todaySong:'',updatedAt:0};
+let ownerData={entries:[],todaySong:'',updatedAt:0};
+let guestData={entries:[],todaySong:'',updatedAt:0};
 let month=today().slice(0,7);
 let rating=5;
 let selectedPattern=0;
 let editingEntryId=null;
 let activeEntryId=null;
-let isAdmin=false;
+// mode: 'viewer' (읽기 전용), 'admin' (0703 내 패치북), 'guest' (다른 비번/체험판 분리 저장)
+let mode='guest';
 let unsubscribeCloud=null;
 let cloudDocRef=null;
 let applyingRemote=false;
 
-try{
- const saved=JSON.parse(localStorage.getItem(KEY));
- if(saved&&Array.isArray(saved.entries)){
-  const song=(saved.todaySong||'').trim()==='오라, 달콤한 죽음이여'?'':(saved.todaySong||'');
-  data={entries:saved.entries,todaySong:song,updatedAt:saved.updatedAt||0};
- }
-}catch(e){}
+function loadStore(storageKey){
+ try{
+  const saved=JSON.parse(localStorage.getItem(storageKey));
+  if(saved&&Array.isArray(saved.entries)){
+   const song=(saved.todaySong||'').trim()==='오라, 달콤한 죽음이여'?'':(saved.todaySong||'');
+   return {entries:saved.entries,todaySong:song,updatedAt:saved.updatedAt||0};
+  }
+ }catch(e){}
+ return {entries:[],todaySong:'',updatedAt:0};
+}
+
+ownerData=loadStore(KEY);
+guestData={entries:[],todaySong:'',updatedAt:0};
+
+function getActiveData(){
+ return mode==='guest'?guestData:ownerData;
+}
+function setActiveData(next){
+ if(mode==='guest') guestData=next;
+ else ownerData=next;
+}
+function canEdit(){
+ return mode==='admin'||mode==='guest';
+}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._id);t._id=setTimeout(()=>t.classList.remove('show'),1800)}
 
 function updateAdminUI(){
- $('toggleAdmin').classList.toggle('unlocked',isAdmin);
- $('adminStatus').textContent=isAdmin?'관리자 모드 (잠금하려면 ✂)':'방문자 모드';
- $('songForm').classList.toggle('visitor-locked',!isAdmin);
- $('songInput').disabled=!isAdmin;
+ const editable=canEdit();
+ $('toggleAdmin').classList.toggle('unlocked',mode==='admin');
+ if(mode==='admin'){
+  $('adminStatus').textContent='내 패치북 모드 (잠금하려면 ✂)';
+ }else if(mode==='guest'){
+  $('adminStatus').textContent='편집 모드 (잠금하려면 ✂)';
+ }else{
+  $('adminStatus').textContent='방문자 모드';
+ }
+ $('guestChip').textContent='내 기록에는 저장되지 않음';
+ $('guestBar').classList.toggle('show',mode==='guest');
+ $('songForm').classList.toggle('visitor-locked',!editable);
+ $('songInput').disabled=!editable;
  const songBtn=$('songForm').querySelector('button[type="submit"]');
- if(songBtn) songBtn.disabled=!isAdmin;
- $('editEntry').style.display=isAdmin?'':'none';
- $('deleteEntry').style.display=isAdmin?'':'none';
+ if(songBtn) songBtn.disabled=!editable;
+ $('editEntry').style.display=editable?'':'none';
+ $('deleteEntry').style.display=editable?'':'none';
 }
 
-$('toggleAdmin').addEventListener('click',()=>{
- if(isAdmin){
-  isAdmin=false;
+$('toggleAdmin').addEventListener('click',async()=>{
+ if(mode==='admin'||mode==='guest'){
+  if(mode==='guest') guestData={entries:[],todaySong:'',updatedAt:0};
+  mode='viewer';
   $('songForm').classList.remove('is-saved');
   render();
   toast('방문자 모드로 전환했어요.');
   return;
  }
- const pin=prompt('관리자 비밀번호를 입력하세요.');
+ const pin=prompt('코드를 입력하세요.');
  if(pin===null) return;
- if(pin.trim()===ADMIN_PIN){
-  isAdmin=true;
-  render();
-  toast('관리자 모드가 열렸어요!');
- }else{
-  toast('비밀번호가 일치하지 않아요.');
+ const code=pin.trim();
+ if(!code){
+  toast('코드를 입력해 주세요.');
+  return;
  }
+ const digest=await sha256Hex(code);
+ if(digest===ADMIN_HASH){
+  mode='admin';
+  render();
+  toast('내 패치북이 열렸어요!');
+ }else{
+  guestData={entries:[],todaySong:'',updatedAt:0};
+  mode='guest';
+  render();
+  toast('편집 모드로 열렸어요.');
+ }
+});
+
+$('guestResetBtn').addEventListener('click',()=>{
+ guestData={entries:[],todaySong:'',updatedAt:0};
+ render();
+ toast('기록을 비웠어요.');
+});
+
+$('guestExitBtn').addEventListener('click',()=>{
+ mode='viewer';
+ $('songForm').classList.remove('is-saved');
+ render();
+ toast('방문자 모드로 돌아갔어요.');
 });
 
 function setSyncStatus(text,live=false){
@@ -334,12 +403,13 @@ function setSyncStatus(text,live=false){
 }
 
 async function pushToCloud(){
+ if(mode==='guest') return;
  if(!cloudDocRef||applyingRemote) return;
  try{
   await setDoc(cloudDocRef,{
-   entries:data.entries,
-   todaySong:data.todaySong||'',
-   updatedAt:data.updatedAt||Date.now()
+   entries:ownerData.entries,
+   todaySong:ownerData.todaySong||'',
+   updatedAt:ownerData.updatedAt||Date.now()
   },{merge:true});
  }catch(e){
   setSyncStatus('클라우드 저장 실패 (로컬 유지)',false);
@@ -347,8 +417,13 @@ async function pushToCloud(){
 }
 
 function persist(fromRemote=false){
- if(!fromRemote) data.updatedAt=Date.now();
- try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){toast('저장 공간이 부족해요. 백업해 주세요.')}
+ const cur=getActiveData();
+ if(!fromRemote) cur.updatedAt=Date.now();
+ if(mode==='guest'){
+  render();
+  return;
+ }
+ try{localStorage.setItem(KEY,JSON.stringify(cur))}catch(e){toast('저장 공간이 부족해요. 백업해 주세요.')}
  render();
  if(!fromRemote) pushToCloud();
 }
@@ -361,8 +436,9 @@ $('kind').innerHTML=CATEGORIES.map(c=>`<option value="${c.name}">${c.emoji} ${c.
 
 function renderSong(){
  const form=$('songForm');
- if(data.todaySong){
-  $('songSaved').textContent=data.todaySong;
+ const curData=getActiveData();
+ if(curData.todaySong){
+  $('songSaved').textContent=curData.todaySong;
   $('songSaved').classList.add('show');
   form.classList.add('is-saved');
  }else{
@@ -372,30 +448,31 @@ function renderSong(){
 }
 
 $('songSaved').addEventListener('click',()=>{
- if(!isAdmin){
-  toast('관리자 모드에서만 노래를 수정할 수 있어요.');
+ if(!canEdit()){
+  toast('코드를 입력한 뒤 노래를 수정할 수 있어요.');
   return;
  }
  $('songForm').classList.remove('is-saved');
  $('songSaved').classList.remove('show');
- $('songInput').value=data.todaySong||'';
+ $('songInput').value=getActiveData().todaySong||'';
  $('songInput').focus();
 });
 
 $('songForm').addEventListener('submit',e=>{
  e.preventDefault();
- if(!isAdmin){
-  toast('관리자 모드에서만 등록할 수 있어요.');
+ if(!canEdit()){
+  toast('코드를 입력한 뒤 등록할 수 있어요.');
   return;
  }
- data.todaySong=$('songInput').value.trim();
+ const nextSong=$('songInput').value.trim();
+ getActiveData().todaySong=nextSong;
  $('songInput').value='';
  persist();
- toast(data.todaySong?'오늘의 노래를 등록했어요!':'노래 추천을 비웠어요.');
+ toast(nextSong?'오늘의 노래를 등록했어요!':'노래 추천을 비웠어요.');
 });
 
 function entriesForMonth(){
- return data.entries
+ return getActiveData().entries
   .filter(e=>e.date&&e.date.slice(0,7)===month)
   .sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
 }
@@ -414,7 +491,7 @@ function render(){
    <div class="rating">${'★'.repeat(e.stars||0)}${'☆'.repeat(5-(e.stars||0))}</div>
    ${e.memo?`<div class="review">${esc(e.memo.length>42?e.memo.slice(0,42)+'…':e.memo)}</div>`:''}
   </article>`;
- }).join(''):'<div class="empty">아직 꿰맨 조각이 없어요.<br>'+(isAdmin?'위의 원단을 눌러 첫 기록을 남겨보세요.':'관리자 모드(✂)에서 기록을 남길 수 있어요.')+'</div>';
+ }).join(''):'<div class="empty">아직 꿰맨 조각이 없어요.<br>'+(canEdit()?'위의 원단을 눌러 첫 기록을 남겨보세요.':'관리자 모드(✂)에서 기록을 남길 수 있어요.')+'</div>';
 
  document.querySelectorAll('[data-entry]').forEach(el=>{
   const open=()=>openDetail(Number(el.dataset.entry));
@@ -458,7 +535,7 @@ function showModal(idx=0,entryToEdit=null){
 function closeModal(){editingEntryId=null;$('modalBack').classList.remove('show')}
 
 function openDetail(id){
- const e=data.entries.find(x=>x.id===id);
+ const e=getActiveData().entries.find(x=>x.id===id);
  if(!e) return;
  activeEntryId=id;
  const cat=CATEGORIES.find(c=>c.name===e.kind)||CATEGORIES[0];
@@ -472,11 +549,11 @@ function openDetail(id){
 function closeDetail(){$('detailBack').classList.remove('show');activeEntryId=null}
 
 $('editEntry').onclick=()=>{
- if(!isAdmin){
+ if(!canEdit()){
   toast('관리자 모드에서만 수정할 수 있어요.');
   return;
  }
- const target=data.entries.find(x=>x.id===activeEntryId);
+ const target=getActiveData().entries.find(x=>x.id===activeEntryId);
  if(!target) return;
  const idx=Math.max(0,CATEGORIES.findIndex(c=>c.name===target.kind));
  closeDetail();
@@ -484,20 +561,21 @@ $('editEntry').onclick=()=>{
 };
 
 $('deleteEntry').onclick=()=>{
- if(!isAdmin){
+ if(!canEdit()){
   toast('관리자 모드에서만 삭제할 수 있어요.');
   return;
  }
  if(activeEntryId==null) return;
- data.entries=data.entries.filter(x=>x.id!==activeEntryId);
+ const cur=getActiveData();
+ cur.entries=cur.entries.filter(x=>x.id!==activeEntryId);
  closeDetail();
  persist();
  toast('기록을 삭제했어요.');
 };
 
 document.querySelectorAll('[data-pattern]').forEach(el=>el.addEventListener('click',()=>{
- if(!isAdmin){
-  toast('밑의 ✂를 눌러 관리자 모드를 열어주세요.');
+ if(!canEdit()){
+  toast('밑의 ✂를 눌러 관리자 코드를 입력해 주세요.');
   return;
  }
  el.classList.remove('shake');
@@ -516,16 +594,17 @@ $('kind').addEventListener('change',()=>{
 
 $('entryForm').addEventListener('submit',ev=>{
  ev.preventDefault();
- if(!isAdmin){
+ if(!canEdit()){
   toast('관리자 모드에서만 저장할 수 있어요.');
   return;
  }
  const name=$('name').value.trim();
  const date=$('date').value;
  if(!name||!date) return;
+ const cur=getActiveData();
 
  if(editingEntryId!==null){
-  data.entries=data.entries.map(item=>item.id===editingEntryId?{
+  cur.entries=cur.entries.map(item=>item.id===editingEntryId?{
    ...item,
    kind:$('kind').value,
    name,
@@ -552,7 +631,7 @@ $('entryForm').addEventListener('submit',ev=>{
   stars:rating,
   pattern:selectedPattern
  };
- data.entries.push(entry);
+ cur.entries.push(entry);
  month=date.slice(0,7);
  closeModal();
  persist();
@@ -672,7 +751,7 @@ $('backup').onclick=async()=>{
  const gridH=rowHeights.reduce((a,b)=>a+b,0)+(rows-1)*gap;
  const fabricH=gridH+fabricPad*2;
 
- const songText=data.todaySong||'아직 등록된 노래가 없어요';
+ const songText=getActiveData().todaySong||'아직 등록된 노래가 없어요';
  measureCtx.font='21px "Poor Story","Jua",sans-serif';
  const songLines=wrapLines(measureCtx,songText,innerW-215,2);
  const songBoxH=Math.max(76,34+songLines.length*28);
@@ -873,20 +952,21 @@ function connectFirebase(config,room){
 
  unsubscribeCloud=onSnapshot(cloudDocRef,snap=>{
   if(!snap.exists()){
-   if(data.entries.length||data.todaySong) pushToCloud();
+   if(ownerData.entries.length||ownerData.todaySong) pushToCloud();
    return;
   }
   const remote=snap.data();
   const remoteUpdated=remote.updatedAt||0;
-  const localUpdated=data.updatedAt||0;
+  const localUpdated=ownerData.updatedAt||0;
   if(Array.isArray(remote.entries)&&remoteUpdated>=localUpdated){
    applyingRemote=true;
-   data={
+   ownerData={
     entries:remote.entries,
     todaySong:remote.todaySong||'',
     updatedAt:remoteUpdated
    };
-   persist(true);
+   try{localStorage.setItem(KEY,JSON.stringify(ownerData));}catch(e){}
+   if(mode!=='guest') render();
    applyingRemote=false;
   }
  },()=>{
