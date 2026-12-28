@@ -75,6 +75,36 @@ button{cursor:pointer;border:0}
 .btnrow{display:flex;gap:10px;margin-top:14px}
 .btnrow .btn{flex:1}
 
+/* 방문자 패턴 나누기 & 관리자 패턴 구경하기 */
+.rec-section{margin-top:17px}
+.rec-form{display:grid;gap:8px}
+.rec-form input{width:100%;min-width:0;border:1px solid #cdb99d;border-radius:12px;padding:10px 12px;background:#fffaf0;font-size:17px;outline-color:#b98d77}
+.rec-form-row{display:flex;gap:8px;align-items:center}
+.rec-form-row input{flex:1}
+.rec-form button[type="submit"]{background:#b98d77;color:#fff9ed;padding:10px 16px;border-radius:12px;font-size:17px;box-shadow:0 2px #98715e;flex-shrink:0}
+.rec-form button[type="submit"]:active{transform:translateY(1px)}
+.rec-reason-toggle{background:none;color:#a78e76;font-size:12px;text-align:left;padding:0 2px;justify-self:start;text-decoration:none;opacity:.68}
+.rec-reason-toggle:hover,.rec-reason-toggle:active{opacity:1;color:#755944}
+.rec-reason-wrap{display:none}
+.rec-reason-wrap.show{display:block}
+.rec-reason-wrap input{font-size:15px;padding:8px 10px;background:#fffcf5;border:1px dashed #d4c0a3}
+.rec-hint{font-size:14px;color:#9b8069;margin:8px 2px 0}
+.rec-inbox{display:none;margin-top:14px;background:#e7d8c2;border:2px dashed #c9b18e;border-radius:16px;padding:12px}
+.rec-inbox.show{display:block}
+.rec-inbox-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.rec-inbox-head strong{font-size:18px;color:#755944}
+.rec-clear-btn{background:#fffaf0;color:#765b48;border-radius:999px;padding:4px 10px;font-size:13px;box-shadow:0 2px #cbb494}
+.rec-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;list-style:none;padding:0;margin:0}
+.rec-item{border:2px dashed #fff8e9;border-radius:12px;padding:14px 10px 10px;color:#fffaf0;box-shadow:2px 3px 0 #a58a6a44;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.rec-item:before{content:'⌁　⌁　⌁';position:absolute;top:2px;left:0;right:0;text-align:center;font-size:10px;opacity:.72;letter-spacing:2px}
+.rec-text{font-size:17px;font-weight:bold;line-height:1.3;word-break:break-word;text-shadow:0 1px 2px #765b4444;margin-top:4px}
+.rec-reason{font-size:14px;line-height:1.35;word-break:break-word;opacity:.95;margin-top:4px;white-space:pre-wrap}
+.rec-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
+.rec-date{font-size:12px;opacity:.9}
+.rec-del{background:rgba(255,250,240,.88);color:#715743;border-radius:8px;padding:3px 9px;font-size:13px;flex-shrink:0}
+.rec-empty{font-size:15px;color:#987d65;text-align:center;padding:14px 4px;grid-column:1/-1}
+@media(max-width:520px){.rec-list{grid-template-columns:1fr}}
+
 /* 하단 푸터 & 가위/메모 버튼 */
 .footer{text-align:center;color:#a28a70;font-size:24px;padding:20px 20px 10px}
 .scissor-admin-btn{background:none;padding:4px 10px;font-size:25px;transform:rotate(-12deg);display:inline-block;transition:transform .2s,filter .2s;line-height:1}
@@ -86,9 +116,9 @@ button{cursor:pointer;border:0}
 .guest-chip{background:#f0e4d2;border:1px dashed #cbb493;color:#715743;border-radius:999px;padding:4px 12px;font-size:13px}
 .guest-reset{background:#e6d7c2;color:#765b48;border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 2px #cbb494}
 .bottom-corner{display:flex;justify-content:flex-end;margin-top:26px;padding:0 2px}
-.secret-sync-btn{background:none;padding:4px 6px;font-size:15px;opacity:.48;transition:opacity .2s,transform .2s;line-height:1}
-.secret-sync-btn:hover,.secret-sync-btn:active{opacity:1;transform:scale(1.15)}
-.secret-sync-btn.live{opacity:.82}
+.secret-sync-btn{background:none;padding:4px 6px;font-size:14px;opacity:.08;filter:sepia(1) saturate(.3) brightness(.95);color:#d7c6ad;transition:opacity .2s,transform .2s,filter .2s;line-height:1}
+.secret-sync-btn:hover,.secret-sync-btn:active{opacity:.55;filter:none;transform:scale(1.1)}
+.secret-sync-btn.live{opacity:.14}
 
 /* 모달 */
 .modalback{position:fixed;inset:0;background:#47382d77;display:none;align-items:center;justify-content:center;padding:12px;z-index:10}
@@ -165,6 +195,30 @@ button{cursor:pointer;border:0}
  <div class="fabric"><div class="patchgrid" id="patchGrid"></div></div>
  <div class="btnrow">
   <button class="btn" id="backup">기록 저장하기</button>
+ </div>
+</section>
+
+<!-- 방문자 패턴 나누기 & 관리자 패턴 구경하기 -->
+<section class="paper rec-section">
+ <h2 id="recHeading">패턴 나누기</h2>
+ <form class="rec-form" id="recForm">
+  <div class="rec-form-row">
+   <input id="recInput" maxlength="140" placeholder="나누고 싶은 패턴(영화, 노래, 책 등)" autocomplete="off">
+   <button type="submit">보내기</button>
+  </div>
+  <button class="rec-reason-toggle" type="button" id="toggleRecReason">이유</button>
+  <div class="rec-reason-wrap" id="recReasonWrap">
+   <input id="recReason" maxlength="160" placeholder="이유 (선택)" autocomplete="off">
+  </div>
+ </form>
+ <p class="rec-hint" id="recHint">패턴을 멀리멀리 보내요~</p>
+
+ <div class="rec-inbox" id="recInbox">
+  <div class="rec-inbox-head">
+   <strong>받은 패턴 (<span id="recCount">0</span>)</strong>
+   <button class="rec-clear-btn" type="button" id="recClearBtn">전체 비우기</button>
+  </div>
+  <ul class="rec-list" id="recList"></ul>
  </div>
 </section>
 
@@ -254,6 +308,24 @@ button{cursor:pointer;border:0}
  </div>
 </div>
 
+<!-- 이미지 저장 미리보기 모달 (모바일 갤러리 저장 지원) -->
+<div class="modalback" id="imgBack">
+ <div class="modal" style="text-align:center">
+  <div class="modalhead">
+   <h2 class="formtitle">패치북 이미지 저장</h2>
+   <button class="close" id="closeImg" aria-label="닫기">×</button>
+  </div>
+  <p class="help-note" style="margin:10px 0">
+   갤러리에 바로 안 들어가면 <strong>아래 이미지를 꾹 눌러 '사진에 저장'</strong>하거나, <strong>공유/저장</strong> 버튼을 눌러주세요.
+  </p>
+  <img id="previewImg" alt="취향패치북 이미지" style="width:100%;height:auto;border-radius:14px;border:2px solid #cbb493;box-shadow:0 4px 12px #816d5522">
+  <div class="form-actions" style="margin-top:14px">
+   <button class="btn" type="button" id="shareImgBtn">공유 / 갤러리 저장</button>
+   <button class="btn secondary" type="button" id="downloadImgBtn">파일로 저장</button>
+  </div>
+ </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script type="module">
@@ -290,15 +362,15 @@ const today=()=>{
  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 };
 
-let ownerData={entries:[],todaySong:'',updatedAt:0};
-let guestData={entries:[],todaySong:'',updatedAt:0};
+let ownerData={entries:[],todaySong:'',recommendations:[],updatedAt:0};
+let guestData={entries:[],todaySong:'',recommendations:[],updatedAt:0};
 let month=today().slice(0,7);
 let rating=5;
 let selectedPattern=0;
 let editingEntryId=null;
 let activeEntryId=null;
-// mode: 'viewer' (읽기 전용), 'admin' (0703 내 패치북), 'guest' (다른 비번/체험판 분리 저장)
-let mode='guest';
+// mode: 'viewer' (내 패치북 보기 / 기본값), 'admin' (0703 내 패치북 편집), 'guest' (다른 사람용 편집/분리 저장)
+let mode='viewer';
 let unsubscribeCloud=null;
 let cloudDocRef=null;
 let applyingRemote=false;
@@ -308,14 +380,15 @@ function loadStore(storageKey){
   const saved=JSON.parse(localStorage.getItem(storageKey));
   if(saved&&Array.isArray(saved.entries)){
    const song=(saved.todaySong||'').trim()==='오라, 달콤한 죽음이여'?'':(saved.todaySong||'');
-   return {entries:saved.entries,todaySong:song,updatedAt:saved.updatedAt||0};
+   const recs=Array.isArray(saved.recommendations)?saved.recommendations:[];
+   return {entries:saved.entries,todaySong:song,recommendations:recs,updatedAt:saved.updatedAt||0};
   }
  }catch(e){}
- return {entries:[],todaySong:'',updatedAt:0};
+ return {entries:[],todaySong:'',recommendations:[],updatedAt:0};
 }
 
 ownerData=loadStore(KEY);
-guestData={entries:[],todaySong:'',updatedAt:0};
+guestData={entries:[],todaySong:'',recommendations:[],updatedAt:0};
 
 function getActiveData(){
  return mode==='guest'?guestData:ownerData;
@@ -339,7 +412,7 @@ function updateAdminUI(){
  }else if(mode==='guest'){
   $('adminStatus').textContent='편집 모드 (잠금하려면 ✂)';
  }else{
-  $('adminStatus').textContent='방문자 모드';
+  $('adminStatus').textContent='내 취향으로 수정하려면 ✂';
  }
  $('guestChip').textContent='내 기록에는 저장되지 않음';
  $('guestBar').classList.toggle('show',mode==='guest');
@@ -349,39 +422,135 @@ function updateAdminUI(){
  if(songBtn) songBtn.disabled=!editable;
  $('editEntry').style.display=editable?'':'none';
  $('deleteEntry').style.display=editable?'':'none';
+ const isAdmin=mode==='admin';
+ $('recHeading').textContent=isAdmin?'패턴 구경하기':'패턴 나누기';
+ $('recForm').style.display=isAdmin?'none':'grid';
+ $('recHint').style.display=isAdmin?'none':'block';
+ $('recInbox').classList.toggle('show',isAdmin);
 }
 
-$('toggleAdmin').addEventListener('click',async()=>{
+function renderRecommendations(){
+ const list=(ownerData.recommendations||[]).slice().sort((a,b)=>(b.id||0)-(a.id||0));
+ $('recCount').textContent=list.length;
+ if(!list.length){
+  $('recList').innerHTML='<li class="rec-empty">아직 받은 패턴이 없어요.</li>';
+  return;
+ }
+ $('recList').innerHTML=list.map((item,idx)=>{
+  const cat=CATEGORIES[(item.pattern??idx)%CATEGORIES.length];
+  return `
+  <li class="rec-item ${cat.pattern}" style="background-color:${cat.color}">
+   <div>
+    <div class="rec-text">${esc(item.text)}</div>
+    ${item.reason?`<div class="rec-reason">${esc(item.reason)}</div>`:''}
+   </div>
+   <div class="rec-foot">
+    <span class="rec-date">${esc(item.date||'')}</span>
+    <button class="rec-del" type="button" data-rec-del="${item.id}" aria-label="삭제">삭제</button>
+   </div>
+  </li>`;
+ }).join('');
+
+ document.querySelectorAll('[data-rec-del]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+   const id=Number(btn.dataset.recDel);
+   ownerData.recommendations=(ownerData.recommendations||[]).filter(x=>x.id!==id);
+   saveOwnerOnly();
+   toast('패턴을 삭제했어요.');
+  });
+ });
+}
+
+function saveOwnerOnly(){
+ ownerData.updatedAt=Date.now();
+ try{localStorage.setItem(KEY,JSON.stringify(ownerData))}catch(e){toast('저장 공간이 부족해요. 백업해 주세요.')}
+ renderRecommendations();
+ pushToCloud();
+}
+
+$('toggleRecReason').addEventListener('click',()=>{
+ const wrap=$('recReasonWrap');
+ const opened=wrap.classList.toggle('show');
+ $('toggleRecReason').textContent=opened?'이유 접기':'이유';
+ if(opened) $('recReason').focus();
+});
+
+$('recForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const text=$('recInput').value.trim();
+ const reason=$('recReason').value.trim();
+ if(!text){
+  toast('패턴 내용을 입력해 주세요.');
+  return;
+ }
+ if(!Array.isArray(ownerData.recommendations)) ownerData.recommendations=[];
+ ownerData.recommendations.push({
+  id:Date.now(),
+  text,
+  reason,
+  pattern:Math.floor(Math.random()*CATEGORIES.length),
+  date:today()
+ });
+ $('recInput').value='';
+ $('recReason').value='';
+ $('recReasonWrap').classList.remove('show');
+ $('toggleRecReason').textContent='이유';
+ saveOwnerOnly();
+ toast('패턴을 멀리멀리 보냈어요~');
+});
+
+$('recClearBtn').addEventListener('click',()=>{
+ if(mode!=='admin') return;
+ if(!(ownerData.recommendations||[]).length) return;
+ if(!confirm('받은 패턴을 모두 비울까요?')) return;
+ ownerData.recommendations=[];
+ saveOwnerOnly();
+ toast('받은 패턴을 모두 비웠어요.');
+});
+
+let scissorClickTimer=null;
+$('toggleAdmin').addEventListener('click',()=>{
  if(mode==='admin'||mode==='guest'){
-  if(mode==='guest') guestData={entries:[],todaySong:'',updatedAt:0};
+  if(mode==='guest') guestData={entries:[],todaySong:'',recommendations:[],updatedAt:0};
   mode='viewer';
   $('songForm').classList.remove('is-saved');
   render();
   toast('방문자 모드로 전환했어요.');
   return;
  }
- const pin=prompt('코드를 입력하세요.');
- if(pin===null) return;
- const code=pin.trim();
- if(!code){
-  toast('코드를 입력해 주세요.');
-  return;
- }
- const digest=await sha256Hex(code);
- if(digest===ADMIN_HASH){
-  mode='admin';
-  render();
-  toast('내 패치북이 열렸어요!');
+ if(scissorClickTimer){
+  clearTimeout(scissorClickTimer);
+  scissorClickTimer=null;
+  (async()=>{
+   const pin=prompt('관리자 코드를 입력하세요.');
+   if(pin===null) return;
+   const code=pin.trim();
+   if(!code){
+    toast('코드를 입력해 주세요.');
+    return;
+   }
+   const digest=await sha256Hex(code);
+   if(digest===ADMIN_HASH){
+    mode='admin';
+    render();
+    toast('내 패치북이 열렸어요!');
+   }else{
+    toast('코드가 일치하지 않아요.');
+   }
+  })();
  }else{
-  guestData={entries:[],todaySong:'',updatedAt:0};
-  mode='guest';
-  render();
-  toast('편집 모드로 열렸어요.');
+  scissorClickTimer=setTimeout(()=>{
+   scissorClickTimer=null;
+   guestData={entries:[],todaySong:'',recommendations:[],updatedAt:0};
+   mode='guest';
+   render();
+   toast('내 패치북으로 편집할 수 있어요.');
+  },280);
  }
 });
 
 $('guestResetBtn').addEventListener('click',()=>{
- guestData={entries:[],todaySong:'',updatedAt:0};
+ guestData={entries:[],todaySong:'',recommendations:[],updatedAt:0};
  render();
  toast('기록을 비웠어요.');
 });
@@ -403,12 +572,12 @@ function setSyncStatus(text,live=false){
 }
 
 async function pushToCloud(){
- if(mode==='guest') return;
  if(!cloudDocRef||applyingRemote) return;
  try{
   await setDoc(cloudDocRef,{
    entries:ownerData.entries,
    todaySong:ownerData.todaySong||'',
+   recommendations:ownerData.recommendations||[],
    updatedAt:ownerData.updatedAt||Date.now()
   },{merge:true});
  }catch(e){
@@ -480,6 +649,7 @@ function entriesForMonth(){
 function render(){
  updateAdminUI();
  renderSong();
+ renderRecommendations();
  $('monthTitle').textContent=month.slice(0,4)+'년 '+Number(month.slice(5))+'월';
  const list=entriesForMonth();
  $('patchGrid').innerHTML=list.length?list.map((e,i)=>{
@@ -491,7 +661,7 @@ function render(){
    <div class="rating">${'★'.repeat(e.stars||0)}${'☆'.repeat(5-(e.stars||0))}</div>
    ${e.memo?`<div class="review">${esc(e.memo.length>42?e.memo.slice(0,42)+'…':e.memo)}</div>`:''}
   </article>`;
- }).join(''):'<div class="empty">아직 꿰맨 조각이 없어요.<br>'+(canEdit()?'위의 원단을 눌러 첫 기록을 남겨보세요.':'관리자 모드(✂)에서 기록을 남길 수 있어요.')+'</div>';
+ }).join(''):'<div class="empty">아직 꿰맨 조각이 없어요.<br>'+(canEdit()?'위의 원단을 눌러 첫 기록을 남겨보세요.':'아래 ✂를 눌러 내 패치북으로 수정해 보세요.')+'</div>';
 
  document.querySelectorAll('[data-entry]').forEach(el=>{
   const open=()=>openDetail(Number(el.dataset.entry));
@@ -575,7 +745,7 @@ $('deleteEntry').onclick=()=>{
 
 document.querySelectorAll('[data-pattern]').forEach(el=>el.addEventListener('click',()=>{
  if(!canEdit()){
-  toast('밑의 ✂를 눌러 관리자 코드를 입력해 주세요.');
+  toast('아래 ✂를 눌러 내 패치북으로 편집해 보세요.');
   return;
  }
  el.classList.remove('shake');
@@ -916,12 +1086,42 @@ $('backup').onclick=async()=>{
 
  // 하단 캡션 삭제됨
 
- const a=document.createElement('a');
- a.href=canvas.toDataURL('image/png');
- a.download=`취향패치북-${month}.png`;
- a.click();
- setTimeout(()=>URL.revokeObjectURL(a.href),1500);
- toast('패치북 이미지를 저장했어요!');
+ const filename=`취향패치북-${month}.png`;
+ const dataUrl=canvas.toDataURL('image/png');
+ $('previewImg').src=dataUrl;
+ $('imgBack').classList.add('show');
+
+ canvas.toBlob(async(blob)=>{
+  const file=blob?new File([blob],filename,{type:'image/png'}):null;
+  const canShare=file&&navigator.canShare&&navigator.canShare({files:[file]});
+
+  $('shareImgBtn').style.display=canShare?'':'none';
+  $('shareImgBtn').onclick=async()=>{
+   try{
+    await navigator.share({files:[file],title:filename});
+    toast('공유/저장 창을 열었어요!');
+   }catch(e){
+    if(e&&e.name!=='AbortError') toast('이미지를 꾹 눌러 저장해 주세요.');
+   }
+  };
+
+  $('downloadImgBtn').onclick=()=>{
+   const a=document.createElement('a');
+   const url=blob?URL.createObjectURL(blob):dataUrl;
+   a.href=url;
+   a.download=filename;
+   document.body.appendChild(a);
+   a.click();
+   a.remove();
+   if(blob) setTimeout(()=>URL.revokeObjectURL(url),2000);
+   toast('이미지 다운로드를 시작했어요!');
+  };
+ },'image/png');
+
+ // 닫기 이벤트 연결 (중복 방지)
+ $('closeImg').onclick=()=>$('imgBack').classList.remove('show');
+ $('imgBack').onclick=e=>{if(e.target===$('imgBack'))$('imgBack').classList.remove('show')};
+ toast('이미지를 꾹 누르거나 저장 버튼을 눌러주세요!');
 };
 
 // Firebase 설정 파싱 (JSON 또는 JS 객체 리터럴)
@@ -952,7 +1152,7 @@ function connectFirebase(config,room){
 
  unsubscribeCloud=onSnapshot(cloudDocRef,snap=>{
   if(!snap.exists()){
-   if(ownerData.entries.length||ownerData.todaySong) pushToCloud();
+   if(ownerData.entries.length||ownerData.todaySong||(ownerData.recommendations||[]).length) pushToCloud();
    return;
   }
   const remote=snap.data();
@@ -963,10 +1163,12 @@ function connectFirebase(config,room){
    ownerData={
     entries:remote.entries,
     todaySong:remote.todaySong||'',
+    recommendations:Array.isArray(remote.recommendations)?remote.recommendations:[],
     updatedAt:remoteUpdated
    };
    try{localStorage.setItem(KEY,JSON.stringify(ownerData));}catch(e){}
    if(mode!=='guest') render();
+   else renderRecommendations();
    applyingRemote=false;
   }
  },()=>{
